@@ -1,0 +1,284 @@
+<div class="space-y-4 overflow-y-auto max-h-screen">
+  <div class="flex items-center gap-2">
+    <h1 class="text-xl font-semibold text-slate-800">Prospecção de Clientes</h1>
+    <button
+      type="button"
+      (click)="alternarAjuda()"
+      class="inline-flex items-center justify-center w-6 h-6 rounded-full border border-slate-300 text-slate-600 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-600 text-xs font-medium transition-colors"
+      aria-label="Como o score é calculado"
+      title="Como o score é calculado"
+    >
+      ?
+    </button>
+  </div>
+  <p class="text-sm text-slate-600">
+    Encontre empresas com maior potencial para contratar gestão de eventos.
+    Ordenadas por score de prioridade (maior = mais propenso a contratar).
+  </p>
+
+  <!-- Filtros -->
+  <form class="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-4" (ngSubmit)="buscar()">
+    <div>
+      <label for="ufs" class="mb-1 block text-sm font-medium text-slate-700">Estados</label>
+      <input
+        id="ufs"
+        type="text"
+        [(ngModel)]="ufs"
+        name="ufs"
+        placeholder="SC,RS,PR,SP,DF"
+        class="w-full rounded border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none"
+      />
+    </div>
+
+    <div>
+      <label for="cnae" class="mb-1 block text-sm font-medium text-slate-700">CNAE (opcional)</label>
+      <input
+        id="cnae"
+        type="text"
+        [(ngModel)]="cnae"
+        name="cnae"
+        placeholder="Ex.: 8230001"
+        class="w-full rounded border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none"
+      />
+      <p class="text-xs text-slate-500 mt-1">Deixe vazio para todos os CNAEs</p>
+    </div>
+
+    <div>
+      <label for="scoreMinimo" class="mb-1 block text-sm font-medium text-slate-700">Score mínimo</label>
+      <input
+        id="scoreMinimo"
+        type="number"
+        min="0"
+        [(ngModel)]="scoreMinimo"
+        name="scoreMinimo"
+        placeholder="Ex.: 60"
+        class="w-full rounded border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none"
+      />
+      <p class="text-xs text-slate-500 mt-1">Filtre apenas os melhores</p>
+    </div>
+
+    <div>
+      <label for="limite" class="mb-1 block text-sm font-medium text-slate-700">Limite</label>
+      <input
+        id="limite"
+        type="number"
+        min="1"
+        [(ngModel)]="limite"
+        name="limite"
+        class="w-full rounded border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none"
+      />
+    </div>
+
+    <div class="flex flex-wrap items-end gap-3">
+      <button
+        type="submit"
+        [disabled]="carregando()"
+        class="rounded bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+      >
+        {{ carregando() ? 'Buscando…' : 'Buscar clientes' }}
+      </button>
+      <button
+        type="button"
+        [disabled]="carregando() || clientes().length === 0"
+        (click)="exportar()"
+        class="rounded bg-slate-700 px-4 py-2 font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+      >
+        Exportar XLSX
+      </button>
+    </div>
+  </form>
+
+  @if (erro()) {
+    <div class="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      {{ erro() }}
+    </div>
+  }
+
+  @if (clientes().length > 0) {
+    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 sticky top-0 z-10">
+          <tr>
+            <th class="px-4 py-2 w-12">Score</th>
+            <th class="px-4 py-2">CNPJ</th>
+            <th class="px-4 py-2">Razão social</th>
+            <th class="px-4 py-2">Nome fantasia</th>
+            <th class="px-4 py-2 w-16">UF</th>
+            <th class="px-4 py-2">Município</th>
+            <th class="px-4 py-2">Telefone</th>
+            <th class="px-4 py-2">E-mail</th>
+            <th class="px-4 py-2 w-20">Porte</th>
+            <th class="px-4 py-2 w-20"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (c of clientes(); track c.cnpjCompleto) {
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2 font-mono font-semibold text-indigo-600">{{ c.score }}</td>
+              <td class="px-4 py-2 font-mono text-slate-600">
+                <a
+                  [routerLink]="['/estabelecimentos', c.cnpjBasico, c.cnpjOrdem, c.cnpjDv]"
+                  class="text-indigo-600 hover:underline"
+                >
+                  {{ c.cnpjCompleto }}
+                </a>
+              </td>
+              <td class="px-4 py-2 text-slate-800">{{ c.razaoSocial ?? '—' }}</td>
+              <td class="px-4 py-2 text-slate-600">{{ c.nomeFantasia ?? '—' }}</td>
+              <td class="px-4 py-2 text-slate-600">{{ c.uf }}</td>
+              <td class="px-4 py-2 text-slate-600">{{ c.municipio ?? '—' }}</td>
+              <td class="px-4 py-2 text-slate-600">{{ telefone(c) }}</td>
+              <td class="px-4 py-2 text-slate-600">{{ c.correioEletronico ?? '—' }}</td>
+              <td class="px-4 py-2 text-slate-600">{{ c.porte ?? '—' }}</td>
+              <td class="px-4 py-2 text-right">
+                <a
+                  [routerLink]="['/estabelecimentos', c.cnpjBasico, c.cnpjOrdem, c.cnpjDv]"
+                  class="text-sm text-indigo-600 hover:underline"
+                >
+                  Ver detalhe
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="text-sm text-slate-500 mt-1">
+      {{ clientes().length }} empresa{{ clientes().length !== 1 ? 's' : '' }}
+      encontrada{{ clientes().length !== 1 ? 's' : '' }}.
+    </p>
+  } @else if (!erro() && !carregando()) {
+    <div class="rounded-lg border border-slate-200 bg-white p-8 text-center">
+      <p class="text-slate-500">Preencha os filtros e clique em "Buscar clientes".</p>
+    </div>
+  }
+
+  <!-- Modal: Como o score é calculado -->
+  @if (mostrarAjuda()) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center"
+      (click)="fecharAjuda()"
+    >
+      <div
+        class="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        (click)="fecharAjuda()"
+      ></div>
+      <div
+        class="relative bg-white rounded-lg border border-slate-200 p-6 w-full max-w-2xl mx-4 shadow-xl max-h-[85vh] overflow-y-auto"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-center gap-2 mb-4">
+          <h2 class="text-lg font-semibold text-slate-800">Como o score é calculado</h2>
+          <button
+            type="button"
+            (click)="fecharAjuda()"
+            class="ml-auto rounded-full w-6 h-6 flex items-center justify-center text-slate-600 hover:bg-slate-100"
+            aria-label="Fechar"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="text-sm text-slate-600 mb-4">
+          Cada empresa recebe uma pontuação (0 a ~130). Quanto maior o score, maior o potencial de contratar gestão de eventos.
+        </p>
+
+        <table class="w-full text-left text-sm divide-y divide-slate-100">
+          <thead class="bg-slate-50">
+            <tr>
+              <th class="px-4 py-3 text-slate-600 font-semibold">Critério</th>
+              <th class="px-4 py-3 text-right text-slate-600 font-semibold">Pontos</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Porte Grande</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">30</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Porte Médio</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">20</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Porte Pequeno</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">10</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">MEI / outro porte</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">5</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Capital social > R$ 1.000.000</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">25</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Capital social > R$ 100.000</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">15</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Capital social > R$ 10.000</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">10</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Capital social <= R$ 10.000</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">5</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Estabelecimento é Matriz</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">15</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Estabelecimento é Filial</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">5</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Possui CNAE secundária</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">10</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Aberta há mais de 5 anos</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">10</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Aberta há 2 a 5 anos</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">5</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Estado de São Paulo (SP)</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">15</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Distrito Federal (DF)</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">10</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Outros estados (SC, RS, PR)</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">5</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Natureza jurídica S/A</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">15</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Natureza jurídica LTDA</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">10</td>
+            </tr>
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 text-slate-700">Outra natureza jurídica</td>
+              <td class="px-4 py-3 text-right font-mono text-indigo-600">5</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="px-4 py-3 font-semibold text-slate-800">Score máximo possível</td>
+              <td class="px-4 py-3 text-right font-mono font-semibold text-indigo-600">~130</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <p class="mt-4 text-xs text-slate-500">
+          Dica: Comece com um score mínimo alto (ex: 80) para focar primeiro nas empresas com maior orçamento e poder de decisão.
+        </p>
+      </div>
+    </div>
+  }
+</div>

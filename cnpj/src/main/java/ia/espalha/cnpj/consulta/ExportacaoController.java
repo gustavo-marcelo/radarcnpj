@@ -56,6 +56,17 @@ public class ExportacaoController {
 						tipoCnae, uf, municipio, situacao, matrizFilial, Math.max(1, limite)));
 	}
 
+	@GetMapping("/clientes-potenciais")
+	public ResponseEntity<Resource> clientesPotenciais(
+			@RequestParam(required = false) String ufs,
+			@RequestParam(required = false) String cnae,
+			@RequestParam(required = false) Integer scoreMinimo,
+			@RequestParam(defaultValue = "10000") int limite) throws IOException {
+		return resposta("prospectacao.xlsx",
+				exportacaoService.exportarClientesPotenciais(ufs, cnae,
+						scoreMinimo, Math.max(1, limite)));
+	}
+
 	@GetMapping("/cnaes")
 	public ResponseEntity<Resource> cnaes(@RequestParam(required = false) String q) throws IOException {
 		return resposta("cnaes.xlsx", exportacaoService.exportarCnaes(q));

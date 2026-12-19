@@ -1,11 +1,14 @@
 package ia.espalha.cnpj.consulta;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import ia.espalha.cnpj.consulta.dto.ClientePotencialResponse;
 import ia.espalha.cnpj.consulta.dto.EstabelecimentoDetalheResponse;
 import ia.espalha.cnpj.consulta.dto.EstabelecimentoResponse;
 import ia.espalha.cnpj.shared.domain.PaginaResponse;
@@ -38,6 +41,16 @@ public class EstabelecimentoController {
 		int tamanho = Paginacao.tamanho(size);
 		return estabelecimentoRepository.buscar(cnpjBasico, nomeFantasia, cnae, tipoCnae,
 				uf, municipio, situacao, matrizFilial, cursor, Paginacao.pagina(page), tamanho);
+	}
+
+	@GetMapping("/clientes-potenciais")
+	public List<ClientePotencialResponse> clientesPotenciais(
+			@RequestParam(required = false) String ufs,
+			@RequestParam(required = false) String cnae,
+			@RequestParam(required = false) Integer scoreMinimo,
+			@RequestParam(defaultValue = "200") int limite) {
+		int tamanho = Math.max(1, Math.min(limite, 5000));
+		return estabelecimentoRepository.buscarClientesPotenciais(ufs, cnae, scoreMinimo, tamanho);
 	}
 
 	@GetMapping("/{cnpjBasico}/{cnpjOrdem}/{cnpjDv}")

@@ -1,5 +1,6 @@
 package ia.espalha.cnpj.consulta;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import ia.espalha.cnpj.consulta.dto.ClientePotencialResponse;
 import ia.espalha.cnpj.consulta.dto.EstabelecimentoDetalheResponse;
 import ia.espalha.cnpj.consulta.dto.EstabelecimentoResponse;
 import ia.espalha.cnpj.shared.domain.Cursor;
@@ -129,6 +131,125 @@ public class EstabelecimentoConsultaRepository {
 				(rs, rowNum) -> toLinha(rs),
 				params.toArray());
 		return preencherEmpresa(linhas);
+	}
+
+	public List<ClientePotencialResponse> buscarClientesPotenciais(
+			String ufs, String cnae, Integer scoreMinimo, int limite) {
+
+		String[] ufList = defaultUfs(ufs);
+
+		StringBuilder sql = new StringBuilder();
+		sql.append("SELECT est.cnpj_basico, est.cnpj_ordem, est.cnpj_dv, ");
+		sql.append("(est.cnpj_basico || est.cnpj_ordem || est.cnpj_dv) AS cnpj_completo, ");
+		sql.append("emp.razao_social, est.nome_fantasia, est.uf, est.municipio, ");
+		sql.append("est.ddd1, est.telefone1, est.correio_eletronico, ");
+		sql.append("emp.porte, emp.capital_social, ");
+		sql.append("est.identificador_matriz_filial, est.cnae_fiscal_secundaria, ");
+		sql.append("est.data_inicio_atividade, emp.natureza_juridica, ");
+		sql.append("(");
+		sql.append("(CASE emp.porte WHEN '05' THEN 30 WHEN '03' THEN 20 WHEN '01' THEN 10 ELSE 5 END)");
+		sql.append(" + (CASE WHEN emp.capital_social > 1000000 THEN 25 WHEN emp.capital_social > 100000 THEN 15 WHEN emp.capital_social > 10000 THEN 10 ELSE 5 END)");
+		sql.append(" + (CASE est.identificador_matriz_filial WHEN '1' THEN 15 WHEN '2' THEN 5 ELSE 5 END)");
+		sql.append(" + (CASE WHEN est.cnae_fiscal_secundaria IS NOT NULL AND trim(est.cnae_fiscal_secundaria) <> '' THEN 10 ELSE 0 END)");
+		sql.append(" + (CASE WHEN est.data_inicio_atividade <= CURRENT_DATE - INTERVAL '5 years' THEN 10 WHEN est.data_inicio_atividade <= CURRENT_DATE - INTERVAL '2 years' THEN 5 ELSE 0 END)");
+		sql.append(" + (CASE est.uf WHEN 'SP' THEN 15 WHEN 'DF' THEN 10 ELSE 5 END)");
+		sql.append(" + (CASE emp.natureza_juridica WHEN '2058' THEN 15 WHEN '2062' THEN 10 ELSE 5 END)");
+		sql.append(") AS score ");
+		sql.append("FROM estabelecimento est ");
+		sql.append("JOIN empresa emp ON emp.cnpj_basico = est.cnpj_basico ");
+		sql.append("WHERE est.situacao_cadastral = '02' ");
+
+		// UFs como literais na SQL (valores controlados, sem risco de injeção)
+		List<Object> params = new ArrayList<>();
+
+		StringBuilder ufsLiterais = new StringBuilder();
+		for (int i = 0; i < ufList.length; i++) {
+			if (i > 0) {
+				ufsLiterais.append(", ");
+			}
+			ufsLiterais.append("'").append(ufList[i]).append("'");
+		}
+		sql.append("AND est.uf IN (" + ufsLiterais + ") ");
+
+		// CNAE (opcional)
+		if (cnae != null && !cnae.isBlank()) {
+			sql.append("AND (est.cnae_fiscal_principal = ? OR ? = ANY(string_to_array(est.cnae_fiscal_secundaria, ','))) ");
+			params.add(cnae.trim());
+			params.add(cnae.trim());
+		}
+
+		// Contatos
+		sql.append("AND est.ddd1 IS NOT NULL AND trim(est.ddd1) <> '' ");
+		sql.append("AND est.telefone1 IS NOT NULL AND trim(est.telefone1) <> '' ");
+		sql.append("AND est.correio_eletronico IS NOT NULL AND trim(est.correio_eletronico) <> '' ");
+		sql.append("AND est.correio_eletronico ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$' ");
+
+		// Não contabilidade
+		sql.append("AND NOT (");
+		sql.append(" lower(est.correio_eletronico) LIKE '%contab%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%contador%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%contabilidade%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%escritorio%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%escritório%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%fiscal%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%contas%'");
+		sql.append(" OR lower(est.correio_eletronico) LIKE '%departamento%'");
+		sql.append(" ) ");
+
+		if (scoreMinimo != null && scoreMinimo > 0) {
+			sql.append("AND (");
+			sql.append("(CASE emp.porte WHEN '05' THEN 30 WHEN '03' THEN 20 WHEN '01' THEN 10 ELSE 5 END)");
+			sql.append(" + (CASE WHEN emp.capital_social > 1000000 THEN 25 WHEN emp.capital_social > 100000 THEN 15 WHEN emp.capital_social > 10000 THEN 10 ELSE 5 END)");
+			sql.append(" + (CASE est.identificador_matriz_filial WHEN '1' THEN 15 WHEN '2' THEN 5 ELSE 5 END)");
+			sql.append(" + (CASE WHEN est.cnae_fiscal_secundaria IS NOT NULL AND trim(est.cnae_fiscal_secundaria) <> '' THEN 10 ELSE 0 END)");
+			sql.append(" + (CASE WHEN est.data_inicio_atividade <= CURRENT_DATE - INTERVAL '5 years' THEN 10 WHEN est.data_inicio_atividade <= CURRENT_DATE - INTERVAL '2 years' THEN 5 ELSE 0 END)");
+			sql.append(" + (CASE est.uf WHEN 'SP' THEN 15 WHEN 'DF' THEN 10 ELSE 5 END)");
+			sql.append(" + (CASE emp.natureza_juridica WHEN '2058' THEN 15 WHEN '2062' THEN 10 ELSE 5 END)");
+			sql.append(") >= ? ");
+			params.add(scoreMinimo);
+		}
+
+		sql.append("ORDER BY score DESC, emp.razao_social ");
+		sql.append("LIMIT ").append(limite);
+
+		String sqlFinal = sql.toString();
+		System.out.println("=== SQL CLIENTES POTENCIAIS ===");
+		System.out.println(sqlFinal);
+		System.out.println("=== PARAMS: " + params + " ===");
+
+		return jdbc.query(sqlFinal, params.toArray(), (rs, rowNum) -> {
+			BigDecimal capital = rs.getBigDecimal("capital_social");
+			LocalDate inicio = rs.getObject("data_inicio_atividade", LocalDate.class);
+			return new ClientePotencialResponse(
+					rs.getString("cnpj_basico"),
+					rs.getString("cnpj_ordem"),
+					rs.getString("cnpj_dv"),
+					rs.getString("cnpj_completo"),
+					rs.getString("razao_social"),
+					rs.getString("nome_fantasia"),
+					rs.getString("uf"),
+					rs.getString("municipio"),
+					rs.getString("ddd1"),
+					rs.getString("telefone1"),
+					rs.getString("correio_eletronico"),
+					rs.getString("porte"),
+					capital,
+					rs.getString("identificador_matriz_filial"),
+					rs.getString("cnae_fiscal_secundaria"),
+					inicio,
+					rs.getString("natureza_juridica"),
+					rs.getInt("score"));
+		});
+	}
+
+	private static String[] defaultUfs(String ufs) {
+		if (ufs == null || ufs.isBlank()) {
+			return new String[] { "SC", "RS", "PR", "SP", "DF" };
+		}
+		return java.util.Arrays.stream(ufs.trim().toUpperCase(Locale.ROOT).split(","))
+				.map(String::trim)
+				.filter(StringUtils::hasText)
+				.toArray(String[]::new);
 	}
 
 	private record Consulta(String where, List<Object> params) {

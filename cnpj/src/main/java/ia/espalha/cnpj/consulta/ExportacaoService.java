@@ -96,6 +96,35 @@ public class ExportacaoService {
 				});
 	}
 
+	private static final String[] TITULOS_PROSPECTACAO = {
+			"Score", "CNPJ Completo", "CNPJ Básico", "Ordem", "DV", "Razão Social",
+			"Nome Fantasia", "UF", "Município", "Telefone", "E-mail", "Porte",
+			"Capital Social", "Data Início Atividade", "CNAE Secundária", "Natureza Jurídica" };
+
+	public Path exportarClientesPotenciais(String ufs, String cnae,
+			Integer scoreMinimo, int limite) throws IOException {
+		return gravarArquivo("prospectacao", "Prospecção", TITULOS_PROSPECTACAO,
+				estabelecimentoRepository.buscarClientesPotenciais(ufs, cnae, scoreMinimo, limite),
+				(row, e) -> {
+					texto(row, 0, String.valueOf(e.score()));
+					texto(row, 1, e.cnpjCompleto());
+					texto(row, 2, e.cnpjBasico());
+					texto(row, 3, e.cnpjOrdem());
+					texto(row, 4, e.cnpjDv());
+					texto(row, 5, e.razaoSocial());
+					texto(row, 6, e.nomeFantasia());
+					texto(row, 7, e.uf());
+					texto(row, 8, e.municipio());
+					texto(row, 9, telefone(e.ddd1(), e.telefone1()));
+					texto(row, 10, e.correioEletronico());
+					texto(row, 11, e.porte());
+					numero(row, 12, e.capitalSocial());
+					data(row, 13, e.dataInicioAtividade());
+					texto(row, 14, e.cnaeFiscalSecundaria());
+					texto(row, 15, e.naturezaJuridica());
+				});
+	}
+
 	public Path exportarCnaes(String q) throws IOException {
 		return gravarArquivo("cnaes", "CNAE", TITULOS_DOMINIOS,
 				dominioRepository.buscarParaExportacao("cnae", q),

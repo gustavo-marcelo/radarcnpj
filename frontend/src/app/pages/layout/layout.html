@@ -26,6 +26,15 @@
         </li>
         <li>
           <a
+            routerLink="/prospectacao"
+            routerLinkActive="text-indigo-600"
+            [routerLinkActiveOptions]="{ exact: false }"
+            class="text-sm font-medium text-slate-600 hover:text-slate-900"
+            >Prospecção</a
+          >
+        </li>
+        <li>
+          <a
             routerLink="/cnaes"
             routerLinkActive="text-indigo-600"
             [routerLinkActiveOptions]="{ exact: false }"
@@ -82,6 +91,7 @@
       <ul class="space-y-1">
         <li><a routerLink="/empresas" class="block py-1 text-sm text-slate-600">Empresas</a></li>
         <li><a routerLink="/estabelecimentos" class="block py-1 text-sm text-slate-600">Estabelecimentos</a></li>
+        <li><a routerLink="/prospectacao" class="block py-1 text-sm text-slate-600">Prospecção</a></li>
         <li><a routerLink="/cnaes" class="block py-1 text-sm text-slate-600">CNAE</a></li>
         @if (auth.isAdmin()) {
           <li><a routerLink="/importacao" class="block py-1 text-sm text-slate-600">Importação</a></li>

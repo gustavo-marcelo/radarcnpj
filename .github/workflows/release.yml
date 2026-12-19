@@ -41,7 +41,7 @@ jobs:
 
       - name: Renomear artefato
         working-directory: cnpj/target
-        run: mv cnpj-0.0.1-SNAPSHOT.jar cnpj.jar
+        run: mv cnpj-*.jar cnpj.jar
 
       - name: Publicar jar no Release
         uses: softprops/action-gh-release@v2

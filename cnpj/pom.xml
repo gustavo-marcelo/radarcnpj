@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>ia.espalha</groupId>
 	<artifactId>cnpj</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.2.0</version>
 	<name>cnpj</name>
 	<description/>
 	<url/>

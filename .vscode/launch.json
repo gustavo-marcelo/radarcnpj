@@ -9,6 +9,16 @@
             "projectName": "cnpj",
             "args": "",
             "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "type": "java",
+            "name": "Spring Boot-CnpjApplication<ia.espalha-cnpj>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "ia.espalha.cnpj.CnpjApplication",
+            "projectName": "ia.espalha-cnpj",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
         }
     ]
 }

@@ -8,9 +8,9 @@ Aplicação completa em monorepo: **API REST** (Spring Boot + PostgreSQL) e **fr
 
 | Camada | Tecnologia |
 | --- | --- |
-| Backend | Java 25, Spring Boot 4.1.1, Spring Security (JWT), Spring JDBC, Flyway, OpenAPI (springdoc) |
+| Backend | Java 25, Spring Boot 4.2.1, Spring Security (JWT), Spring JDBC, Flyway, OpenAPI (springdoc) |
 | Banco de dados | PostgreSQL (dados de produção: ~70M empresas, ~68M estabelecimentos) |
-| Exportação | Apache POI 5.4 (`poi-ooxml`) |
+| Exportação | Apache POI 5.5.1 (`poi-ooxml`) |
 | Frontend | Angular 22, Tailwind CSS v4, TypeScript, RxJS |
 | Qualidade | JUnit 5 (integração), Jasmine + Karma, ESLint, Prettier, Commitlint, Husky |
 
@@ -116,45 +116,114 @@ CREATE DATABASE cnpj OWNER cnpj;
 
 O schema e os índices são criados pela **Flyway** (`baseline-on-migrate`, ideal para bases já populadas).
 
-### 2. Backend
+### 2. Backend — Configuração (`cnpj/src/main/resources/application.properties`)
 
-As configurações vivem em `cnpj/src/main/resources/application.properties` e podem ser sobrescritas por variáveis de ambiente (relaxed binding), ex.:
+O arquivo de configuração principal. Todas as propriedades podem ser sobrescritas por **variáveis de ambiente** (Spring relaxed binding: `spring.datasource.url` → `SPRING_DATASOURCE_URL`).
 
-| Propriedade | Variável de ambiente | Padrão |
+```properties
+# application.properties (exemplo completo)
+spring.application.name=cnpj
+
+# Banco de dados
+spring.datasource.url=jdbc:postgresql://localhost:5432/cnpj?currentSchema=public
+spring.datasource.username=cnpj
+spring.datasource.password=cnpj
+
+spring.lifecycle.timeout-per-shutdown-phase=30s
+
+# Flyway — baseline-on-migrate evita erro em base já populada
+spring.flyway.baseline-on-migrate=true
+spring.flyway.baseline-version=0
+spring.flyway.schemas=public
+spring.flyway.default-schema=public
+
+# Importação (fallback quando a tabela configuracao_importacao não tem registro)
+app.dados.dir=../dados
+app.import.enabled=false
+app.import.truncate-before=true
+app.import.database=cnpj
+app.import.threads=4
+
+# Autenticação / Segurança
+app.cadastro-publico=false
+app.admin.email=admin@exemplo.com
+app.admin.senha=admin123
+app.jwt.secret=cnpj-gerencie-a-mudanca-deste-segredo-em-variavel-de-ambiente-2026-chave-256-bits-minima
+app.jwt.expiration-seconds=86400
+
+# CORS (origens permitidas, separadas por vírgula)
+app.cors.origens=https://front-dev.espalha.ai,http://localhost:4200,http://127.0.0.1:4200
+
+# Documentação OpenAPI / Swagger
+springdoc.api-docs.path=/v3/api-docs
+springdoc.swagger-ui.path=/swagger-ui.html
+
+# Actuator
+management.endpoint.health.show-details=never
+management.endpoints.web.exposure.include=health,info
+```
+
+**Variáveis de ambiente recomendadas para produção (defina no `.env` do Docker ou no sistema):**
+
+| Propriedade | Variável de ambiente | Descrição |
 | --- | --- | --- |
-| Conexão | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | `jdbc:postgresql://localhost:5432/cnpj` |
-| Segredo do JWT | `APP_JWT_SECRET` | chave de desenvolvimento (troque em produção) |
-| Expiração do token | `APP_JWT_EXPIRATION_SECONDS` | `86400` |
-| Origens CORS | `APP_CORS_ORIGENS` | `http://localhost:4200` (dev) |
-| Cadastro público | `APP_CADASTRO_PUBLICO` | `false` |
-| Diretório de dados | `APP_DADOS_DIR` | `../dados` |
-| Importação no boot | `APP_IMPORT_ENABLED` | `false` |
+| `spring.datasource.url` | `SPRING_DATASOURCE_URL` | JDBC URL do PostgreSQL |
+| `spring.datasource.username` | `SPRING_DATASOURCE_USERNAME` | Usuário do banco |
+| `spring.datasource.password` | `SPRING_DATASOURCE_PASSWORD` | Senha do banco |
+| `app.jwt.secret` | `APP_JWT_SECRET` | **Obrigatório em produção** — chave HMAC ≥ 256 bits (32 chars) |
+| `app.jwt.expiration-seconds` | `APP_JWT_EXPIRATION_SECONDS` | Expiração do access token (padrão 86400 = 24h) |
+| `app.cors.origens` | `APP_CORS_ORIGENS` | Origens CORS permitidas (CSV) |
+| `app.admin.email` | `APP_ADMIN_EMAIL` | E-mail do admin inicial |
+| `app.admin.senha` | `APP_ADMIN_SENHA` | Senha do admin inicial (o seeder atualiza se mudar) |
+| `app.cadastro-publico` | `APP_CADASTRO_PUBLICO` | Permite `POST /api/auth/registrar` público |
+| `app.dados.dir` | `APP_DADOS_DIR` | Diretório dos `.zip` da Receita Federal |
+| `app.import.enabled` | `APP_IMPORT_ENABLED` | Importa no boot (`true`/`false`) |
 
 ```bash
 cd cnpj
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64  # ou seu JDK 25
 ./mvnw -B clean spring-boot:run
 ```
 
 A aplicação sobe em `http://localhost:8080`. Usuário administrador padrão em desenvolvimento: `admin@exemplo.com` / `admin123`.
 
-Testes:
-
+**Testes de integração (precisa do PostgreSQL rodando):**
 ```bash
-./mvnw -B clean test    # 25 testes de integração
+./mvnw -B clean test    # roda via Testcontainers ou banco local
 ```
 
-### 3. Frontend
+### 3. Frontend — Configuração (`frontend/src/environments/environment.ts`)
 
-Em `frontend/src/environments/environment.ts`, ajuste `apiBaseUrl` (padrão de dev: `https://api-dev.espalha.ai/api`). Em desenvolvimento o Angular pode usar o proxy (`proxy.conf.json`) para evitar problemas de CORS:
+Dois arquivos de ambiente:
+
+```typescript
+// frontend/src/environments/environment.ts      (desenvolvimento)
+export const environment = {
+  production: false,
+  apiBaseUrl: 'http://localhost:8080/api',
+};
+
+// frontend/src/environments/environment.prod.ts (produção)
+export const environment = {
+  production: true,
+  apiBaseUrl: 'https://api.exemplo.com/api',  // ajuste para seu domínio
+};
+```
+
+- `ng serve` usa `environment.ts`.
+- `ng build --configuration production` usa `environment.prod.ts`.
+- Em dev, o proxy (`proxy.conf.json`) redireciona `/api/**` para `http://localhost:8080`, evitando CORS.
 
 ```bash
 cd frontend
 npm install
-npm start               # http://localhost:4200
-npm run build          # build de produção (usa environment.prod.ts)
+npm start               # http://localhost:4200 (proxy ativo)
+npm run build          # build de produção (dist/frontend)
 npm run lint
 npm run test:ci
 ```
+
+**Docker:** o build de produção injeta `environment.prod.ts` e o nginx serve o SPA; as chamadas `/api/**` vão para o container `api` (rede interna do compose).
 
 ### 4. Dados da Receita Federal (importação)
 

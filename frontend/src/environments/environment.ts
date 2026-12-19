@@ -1,4 +1,4 @@
 export const environment = {
   production: false,
-  apiBaseUrl: 'https://api-dev.espalha.ai/api',
+  apiBaseUrl: 'http://localhost:8080/api',
 };
